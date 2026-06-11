@@ -1,20 +1,11 @@
 import { desc, gte } from "drizzle-orm";
 import { db, cycles, recoveries, sleeps, workouts } from "@/lib/db";
 import { isConnected, lastSyncedAt } from "@/lib/whoop";
+import { localDate } from "@/lib/dates";
 import Dashboard, { type DayRow, type WorkoutRow } from "@/components/Dashboard";
+import TabBar from "@/components/TabBar";
 
 export const dynamic = "force-dynamic";
-
-// Shift a UTC instant by the WHOOP timezone_offset (e.g. "-05:00") and return
-// the local calendar date, so days line up with what the WHOOP app shows.
-function localDate(iso: string, offset: string | null): string {
-  let ms = 0;
-  if (offset) {
-    const m = offset.match(/^([+-])(\d{2}):(\d{2})/);
-    if (m) ms = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60_000;
-  }
-  return new Date(new Date(iso).getTime() + ms).toISOString().slice(0, 10);
-}
 
 const kjToKcal = (kj: number | null) => (kj == null ? null : Math.round(kj / 4.184));
 const msToHours = (v: number | null) => (v == null ? null : v / 3_600_000);
@@ -30,19 +21,19 @@ export default async function Page({
   if (!whoopConnected) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
-          <h1 className="mb-2 text-2xl font-semibold">WHOOP Dashboard</h1>
-          <p className="mb-6 text-white/60">
+        <div className="card w-full max-w-md p-8 text-center">
+          <h1 className="large-title mb-2">WHOOP</h1>
+          <p className="mb-6 text-ios-label2">
             Connect your WHOOP account to pull in your recovery, sleep, strain and workouts.
           </p>
           {connect_error && (
-            <p className="mb-4 rounded-lg bg-red-500/15 px-3 py-2 text-sm text-red-300">
+            <p className="mb-4 rounded-2xl bg-ios-red/15 px-3 py-2 text-sm text-ios-red">
               Connection failed ({connect_error}). Please try again.
             </p>
           )}
           <a
             href="/api/whoop/connect"
-            className="inline-block rounded-lg bg-teal-500 px-6 py-3 font-medium text-black transition hover:bg-teal-400"
+            className="inline-block rounded-full bg-ios-blue px-7 py-3 font-semibold text-white transition active:scale-95"
           >
             Connect WHOOP
           </a>
@@ -118,11 +109,14 @@ export default async function Page({
   }));
 
   return (
-    <Dashboard
-      days={dayRows}
-      workouts={workoutList}
-      lastSyncedAt={synced?.toISOString() ?? null}
-      justConnected={connected === "1"}
-    />
+    <>
+      <Dashboard
+        days={dayRows}
+        workouts={workoutList}
+        lastSyncedAt={synced?.toISOString() ?? null}
+        justConnected={connected === "1"}
+      />
+      <TabBar />
+    </>
   );
 }

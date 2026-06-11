@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:seed": "node scripts/seed-training.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",

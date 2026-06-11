@@ -7,6 +7,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 // Single-user app: one row holding the WHOOP OAuth tokens.
@@ -93,4 +94,64 @@ export const syncState = pgTable("sync_state", {
   id: integer("id").primaryKey().default(1),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true, mode: "date" }),
   lastError: text("last_error"),
+});
+
+// --- Training plan (imported from the user's training-tracker.xlsx) ---
+
+// Static weekly lifting plan: one row per exercise slot.
+export const liftingExercises = pgTable("lifting_exercises", {
+  id: integer("id").primaryKey(),
+  day: text("day").notNull(), // MON..FRI
+  dayTitle: text("day_title").notNull(), // e.g. "Push", "Pull"
+  daySubtitle: text("day_subtitle"), // e.g. "chest / delts / triceps"
+  dayNote: text("day_note"), // e.g. "+ short easy run"
+  name: text("name").notNull(),
+  target: text("target").notNull(), // e.g. "3 × 5–8"
+  sortOrder: integer("sort_order").notNull(),
+});
+
+// Per-week log for each exercise; weekStart = Monday "YYYY-MM-DD".
+export const liftingLog = pgTable(
+  "lifting_log",
+  {
+    weekStart: text("week_start").notNull(),
+    exerciseId: integer("exercise_id").notNull(),
+    done: boolean("done").notNull().default(false),
+    weight: text("weight"),
+    reps: text("reps"),
+    notes: text("notes"),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [primaryKey({ columns: [t.weekStart, t.exerciseId] })]
+);
+
+// Static 4-week rotating run plan.
+export const runPlan = pgTable("run_plan", {
+  id: integer("id").primaryKey(),
+  week: integer("week").notNull(), // 1..4
+  day: text("day").notNull(), // Mon/Thu/Sat
+  type: text("type").notNull(),
+  targetMin: integer("target_min").notNull(),
+  hrLow: integer("hr_low").notNull(),
+  hrHigh: integer("hr_high").notNull(),
+  sortOrder: integer("sort_order").notNull(),
+});
+
+export const runLog = pgTable(
+  "run_log",
+  {
+    weekStart: text("week_start").notNull(),
+    planId: integer("plan_id").notNull(),
+    done: boolean("done").notNull().default(false),
+    actualMin: real("actual_min"),
+    avgHr: integer("avg_hr"),
+    notes: text("notes"),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [primaryKey({ columns: [t.weekStart, t.planId] })]
+);
+
+export const trainingSettings = pgTable("training_settings", {
+  id: integer("id").primaryKey().default(1),
+  cycleStart: text("cycle_start").notNull(), // Monday of run-plan week 1, "YYYY-MM-DD"
 });

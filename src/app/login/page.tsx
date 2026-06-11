@@ -6,15 +6,11 @@ export default async function LoginPage({
   const { error } = await searchParams;
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <form
-        method="POST"
-        action="/api/auth/login"
-        className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 p-8"
-      >
-        <h1 className="mb-1 text-xl font-semibold">WHOOP Dashboard</h1>
-        <p className="mb-6 text-sm text-white/50">Enter your password to continue.</p>
+      <form method="POST" action="/api/auth/login" className="card w-full max-w-sm p-8">
+        <h1 className="large-title mb-1">WHOOP</h1>
+        <p className="mb-7 text-sm text-ios-label2">Enter your password to continue.</p>
         {error && (
-          <p className="mb-4 rounded-lg bg-red-500/15 px-3 py-2 text-sm text-red-300">
+          <p className="mb-4 rounded-2xl bg-ios-red/15 px-3.5 py-2.5 text-sm text-ios-red">
             Wrong password — try again.
           </p>
         )}
@@ -24,11 +20,11 @@ export default async function LoginPage({
           autoFocus
           required
           placeholder="Password"
-          className="mb-4 w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2.5 outline-none focus:border-teal-400"
+          className="mb-4 w-full rounded-2xl bg-ios-card2 px-4 py-3 text-white placeholder:text-ios-label3 focus:ring-2 focus:ring-ios-blue/60"
         />
         <button
           type="submit"
-          className="w-full rounded-lg bg-teal-500 py-2.5 font-medium text-black transition hover:bg-teal-400"
+          className="w-full rounded-full bg-ios-blue py-3 font-semibold text-white transition active:scale-[0.98]"
         >
           Unlock
         </button>

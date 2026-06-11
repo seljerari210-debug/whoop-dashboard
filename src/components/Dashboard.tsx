@@ -15,6 +15,7 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
+import Ring from "@/components/Ring";
 
 export interface DayRow {
   date: string;
@@ -49,17 +50,31 @@ export interface WorkoutRow {
 
 const RANGES = [7, 30, 90] as const;
 
+const IOS = {
+  green: "#30D158",
+  yellow: "#FFD60A",
+  red: "#FF453A",
+  blue: "#0A84FF",
+  teal: "#64D2FF",
+  mint: "#66D4CF",
+  pink: "#FF375F",
+  purple: "#BF5AF2",
+  indigo: "#5E5CE6",
+  lavender: "#D8B9FA",
+  orange: "#FF9F0A",
+  grid: "rgba(255,255,255,0.05)",
+  tick: "rgba(235,235,245,0.35)",
+};
+
 function recoveryColor(v: number | null | undefined): string {
-  if (v == null) return "#3f4854";
-  if (v >= 67) return "#22c55e";
-  if (v >= 34) return "#eab308";
-  return "#ef4444";
+  if (v == null) return "#3A3A3C";
+  if (v >= 67) return IOS.green;
+  if (v >= 34) return IOS.yellow;
+  return IOS.red;
 }
 
 const fmtDay = (d: string) =>
   new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
-// Recharts passes the tooltip label as ReactNode; ours is always a date string.
 const fmtLabel = (label: unknown) => fmtDay(String(label));
 
 const fmtHours = (h: number | null | undefined) => {
@@ -69,42 +84,33 @@ const fmtHours = (h: number | null | undefined) => {
   return `${hh}:${String(mm).padStart(2, "0")}`;
 };
 
-function Card({
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  accent?: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <div className="text-xs uppercase tracking-wide text-white/45">{label}</div>
-      <div className="mt-1 text-2xl font-semibold" style={accent ? { color: accent } : undefined}>
-        {value}
-      </div>
-      {sub && <div className="mt-0.5 text-xs text-white/45">{sub}</div>}
-    </div>
-  );
-}
+const tooltipStyle = {
+  backgroundColor: "#1C1C1E",
+  border: "0.5px solid rgba(255,255,255,0.1)",
+  borderRadius: 14,
+  fontSize: 12,
+  boxShadow: "0 8px 28px rgba(0,0,0,0.5)",
+};
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+const tick = { fontSize: 10.5, fill: IOS.tick };
+
+function Panel({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <h2 className="mb-3 text-sm font-medium text-white/70">{title}</h2>
-      {children}
+    <section className="card p-4">
+      <h2 className="text-[0.95rem] font-semibold">{title}</h2>
+      {sub && <p className="mb-2 text-xs text-ios-label2">{sub}</p>}
+      <div className={sub ? "" : "mt-2"}>{children}</div>
     </section>
   );
 }
 
-const tooltipStyle = {
-  backgroundColor: "#151b23",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: 12,
-  fontSize: 12,
+const sportColor = (sport: string): string => {
+  const s = sport.toLowerCase();
+  if (s.includes("run")) return IOS.teal;
+  if (s.includes("lift") || s.includes("weight") || s.includes("strength")) return IOS.orange;
+  if (s.includes("walk") || s.includes("hik")) return IOS.green;
+  if (s.includes("cycl") || s.includes("bike")) return IOS.indigo;
+  return IOS.purple;
 };
 
 export default function Dashboard({
@@ -140,14 +146,13 @@ export default function Dashboard({
   }
 
   useEffect(() => {
-    // First load after connecting: full backfill. Otherwise refresh if stale.
     runSync(!justConnected);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const visible = useMemo(() => days.slice(-range), [days, range]);
   const latest = days[days.length - 1] ?? null;
-  const latestWithRecovery = [...days].reverse().find((d) => d.recovery != null) ?? null;
+  const latestRec = [...days].reverse().find((d) => d.recovery != null) ?? null;
 
   const visibleWorkouts = useMemo(() => {
     const cutoff = new Date(Date.now() - range * 24 * 3600 * 1000).toISOString().slice(0, 10);
@@ -159,15 +164,19 @@ export default function Dashboard({
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };
 
+  const recovery = latestRec?.recovery ?? null;
+  const strain = latest?.strain ?? null;
+  const sleepPerf = latest?.sleepPerformance ?? null;
+
   return (
-    <main className="mx-auto max-w-6xl p-4 pb-16 sm:p-6">
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6">
       {/* Header */}
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold sm:text-2xl">WHOOP Dashboard</h1>
-          <p className="text-xs text-white/40">
+          <h1 className="large-title">Overview</h1>
+          <p className="mt-0.5 text-xs text-ios-label3">
             {lastSyncedAt
-              ? `Last synced ${new Date(lastSyncedAt).toLocaleString(undefined, {
+              ? `Synced ${new Date(lastSyncedAt).toLocaleString(undefined, {
                   month: "short",
                   day: "numeric",
                   hour: "numeric",
@@ -176,16 +185,10 @@ export default function Dashboard({
               : "Not synced yet"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-lg border border-white/15 text-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="segmented">
             {RANGES.map((r) => (
-              <button
-                key={r}
-                onClick={() => setRange(r)}
-                className={`px-3 py-1.5 transition ${
-                  range === r ? "bg-teal-500 font-medium text-black" : "text-white/60 hover:bg-white/10"
-                }`}
-              >
+              <button key={r} onClick={() => setRange(r)} className={range === r ? "active" : ""}>
                 {r}d
               </button>
             ))}
@@ -193,73 +196,96 @@ export default function Dashboard({
           <button
             onClick={() => runSync(false)}
             disabled={syncing}
-            className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/70 transition hover:bg-white/10 disabled:opacity-50"
+            className="rounded-full bg-ios-card2 p-2 text-ios-label2 transition active:scale-90 disabled:opacity-40"
+            aria-label="Sync now"
           >
-            {syncing ? "Syncing…" : "Sync"}
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className={syncing ? "animate-spin" : ""}>
+              <path
+                d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
         </div>
       </header>
 
       {syncMsg && (
-        <p className="mb-4 rounded-lg bg-teal-500/10 px-3 py-2 text-sm text-teal-300">{syncMsg}</p>
+        <p className="mb-4 rounded-2xl bg-ios-card px-4 py-2.5 text-sm text-ios-teal">{syncMsg}</p>
       )}
 
-      {/* Today cards */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Card
-          label="Recovery"
-          value={latestWithRecovery?.recovery != null ? `${Math.round(latestWithRecovery.recovery)}%` : "–"}
-          accent={recoveryColor(latestWithRecovery?.recovery)}
-          sub={avg((d) => d.recovery) != null ? `${Math.round(avg((d) => d.recovery)!)}% avg` : undefined}
-        />
-        <Card
-          label="HRV"
-          value={latestWithRecovery?.hrv != null ? `${Math.round(latestWithRecovery.hrv)} ms` : "–"}
-          sub={avg((d) => d.hrv) != null ? `${Math.round(avg((d) => d.hrv)!)} ms avg` : undefined}
-        />
-        <Card
-          label="Resting HR"
-          value={latestWithRecovery?.rhr != null ? `${Math.round(latestWithRecovery.rhr)} bpm` : "–"}
-          sub={avg((d) => d.rhr) != null ? `${Math.round(avg((d) => d.rhr)!)} bpm avg` : undefined}
-        />
-        <Card
-          label="Strain"
-          value={latest?.strain != null ? latest.strain.toFixed(1) : "–"}
-          accent="#38bdf8"
-          sub={avg((d) => d.strain) != null ? `${avg((d) => d.strain)!.toFixed(1)} avg` : undefined}
-        />
-        <Card
-          label="Sleep"
-          value={fmtHours(latest?.sleepHours)}
-          accent="#a78bfa"
-          sub={
-            latest?.sleepPerformance != null
-              ? `${Math.round(latest.sleepPerformance)}% performance`
-              : undefined
-          }
-        />
-        <Card
-          label="Calories"
-          value={latest?.calories != null ? latest.calories.toLocaleString() : "–"}
-          sub={
-            avg((d) => d.calories) != null
-              ? `${Math.round(avg((d) => d.calories)!).toLocaleString()} avg`
-              : undefined
-          }
-        />
-      </div>
+      {/* Rings */}
+      <section className="card mb-4 px-4 py-5">
+        <div className="grid grid-cols-3 gap-2">
+          <div className="flex flex-col items-center gap-2">
+            <Ring value={(recovery ?? 0) / 100} color={recoveryColor(recovery)} size={96} stroke={10}>
+              <span className="text-xl font-bold" style={{ color: recoveryColor(recovery) }}>
+                {recovery != null ? Math.round(recovery) : "–"}
+              </span>
+              <span className="text-[0.6rem] text-ios-label3">%</span>
+            </Ring>
+            <span className="text-xs font-medium text-ios-label2">Recovery</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <Ring value={(strain ?? 0) / 21} color={IOS.blue} size={96} stroke={10}>
+              <span className="text-xl font-bold text-ios-blue">{strain != null ? strain.toFixed(1) : "–"}</span>
+              <span className="text-[0.6rem] text-ios-label3">/ 21</span>
+            </Ring>
+            <span className="text-xs font-medium text-ios-label2">Strain</span>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <Ring value={(sleepPerf ?? 0) / 100} color={IOS.purple} size={96} stroke={10}>
+              <span className="text-xl font-bold text-ios-purple">{fmtHours(latest?.sleepHours)}</span>
+              <span className="text-[0.6rem] text-ios-label3">
+                {sleepPerf != null ? `${Math.round(sleepPerf)}% perf` : "sleep"}
+              </span>
+            </Ring>
+            <span className="text-xs font-medium text-ios-label2">Sleep</span>
+          </div>
+        </div>
+        <div className="hairline-t mt-5 grid grid-cols-3 gap-2 pt-4 text-center">
+          <div>
+            <div className="text-lg font-semibold text-ios-mint">
+              {latestRec?.hrv != null ? Math.round(latestRec.hrv) : "–"}
+              <span className="ml-0.5 text-[0.65rem] font-normal text-ios-label3">ms</span>
+            </div>
+            <div className="text-[0.65rem] text-ios-label3">
+              HRV{avg((d) => d.hrv) != null && ` · avg ${Math.round(avg((d) => d.hrv)!)}`}
+            </div>
+          </div>
+          <div>
+            <div className="text-lg font-semibold text-ios-pink">
+              {latestRec?.rhr != null ? Math.round(latestRec.rhr) : "–"}
+              <span className="ml-0.5 text-[0.65rem] font-normal text-ios-label3">bpm</span>
+            </div>
+            <div className="text-[0.65rem] text-ios-label3">
+              RHR{avg((d) => d.rhr) != null && ` · avg ${Math.round(avg((d) => d.rhr)!)}`}
+            </div>
+          </div>
+          <div>
+            <div className="text-lg font-semibold text-ios-orange">
+              {latest?.calories != null ? latest.calories.toLocaleString() : "–"}
+              <span className="ml-0.5 text-[0.65rem] font-normal text-ios-label3">kcal</span>
+            </div>
+            <div className="text-[0.65rem] text-ios-label3">
+              Calories{avg((d) => d.calories) != null && ` · avg ${Math.round(avg((d) => d.calories)!).toLocaleString()}`}
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* Recovery + strain */}
         <Panel title="Recovery & Strain">
-          <ResponsiveContainer width="100%" height={260}>
-            <ComposedChart data={visible} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={fmtDay} tick={{ fontSize: 11, fill: "#8b949e" }} minTickGap={24} />
-              <YAxis yAxisId="rec" domain={[0, 100]} tick={{ fontSize: 11, fill: "#8b949e" }} />
+          <ResponsiveContainer width="100%" height={250}>
+            <ComposedChart data={visible} margin={{ top: 5, right: 5, left: -22, bottom: 0 }}>
+              <CartesianGrid stroke={IOS.grid} vertical={false} />
+              <XAxis dataKey="date" tickFormatter={fmtDay} tick={tick} minTickGap={26} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="rec" domain={[0, 100]} tick={tick} axisLine={false} tickLine={false} />
               <YAxis yAxisId="strain" orientation="right" domain={[0, 21]} hide />
-              <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtLabel} />
-              <Bar yAxisId="rec" dataKey="recovery" name="Recovery %" radius={[4, 4, 0, 0]}>
+              <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtLabel} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+              <Bar yAxisId="rec" dataKey="recovery" name="Recovery %" radius={[5, 5, 0, 0]}>
                 {visible.map((d) => (
                   <Cell key={d.date} fill={recoveryColor(d.recovery)} />
                 ))}
@@ -269,8 +295,8 @@ export default function Dashboard({
                 type="monotone"
                 dataKey="strain"
                 name="Strain"
-                stroke="#38bdf8"
-                strokeWidth={2}
+                stroke={IOS.blue}
+                strokeWidth={2.5}
                 dot={false}
                 connectNulls
               />
@@ -278,61 +304,41 @@ export default function Dashboard({
           </ResponsiveContainer>
         </Panel>
 
-        {/* HRV & RHR */}
-        <Panel title="HRV & Resting Heart Rate">
-          <ResponsiveContainer width="100%" height={260}>
-            <ComposedChart data={visible} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={fmtDay} tick={{ fontSize: 11, fill: "#8b949e" }} minTickGap={24} />
-              <YAxis yAxisId="hrv" tick={{ fontSize: 11, fill: "#8b949e" }} />
-              <YAxis yAxisId="rhr" orientation="right" tick={{ fontSize: 11, fill: "#8b949e" }} width={30} />
+        <Panel title="HRV & Resting HR">
+          <ResponsiveContainer width="100%" height={250}>
+            <ComposedChart data={visible} margin={{ top: 5, right: 5, left: -22, bottom: 0 }}>
+              <CartesianGrid stroke={IOS.grid} vertical={false} />
+              <XAxis dataKey="date" tickFormatter={fmtDay} tick={tick} minTickGap={26} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="hrv" tick={tick} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="rhr" orientation="right" tick={tick} width={30} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtLabel} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line
-                yAxisId="hrv"
-                type="monotone"
-                dataKey="hrv"
-                name="HRV (ms)"
-                stroke="#16BFA6"
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-              <Line
-                yAxisId="rhr"
-                type="monotone"
-                dataKey="rhr"
-                name="RHR (bpm)"
-                stroke="#f472b6"
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
+              <Legend wrapperStyle={{ fontSize: 11, color: IOS.tick }} iconType="circle" iconSize={7} />
+              <Line yAxisId="hrv" type="monotone" dataKey="hrv" name="HRV (ms)" stroke={IOS.mint} strokeWidth={2.5} dot={false} connectNulls />
+              <Line yAxisId="rhr" type="monotone" dataKey="rhr" name="RHR (bpm)" stroke={IOS.pink} strokeWidth={2.5} dot={false} connectNulls />
             </ComposedChart>
           </ResponsiveContainer>
         </Panel>
 
-        {/* Sleep stages */}
-        <Panel title="Sleep (stages vs need)">
-          <ResponsiveContainer width="100%" height={260}>
-            <ComposedChart data={visible} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={fmtDay} tick={{ fontSize: 11, fill: "#8b949e" }} minTickGap={24} />
-              <YAxis tick={{ fontSize: 11, fill: "#8b949e" }} unit="h" />
+        <Panel title="Sleep" sub="stages vs need">
+          <ResponsiveContainer width="100%" height={250}>
+            <ComposedChart data={visible} margin={{ top: 5, right: 5, left: -22, bottom: 0 }}>
+              <CartesianGrid stroke={IOS.grid} vertical={false} />
+              <XAxis dataKey="date" tickFormatter={fmtDay} tick={tick} minTickGap={26} axisLine={false} tickLine={false} />
+              <YAxis tick={tick} unit="h" axisLine={false} tickLine={false} />
               <Tooltip
                 contentStyle={tooltipStyle}
                 labelFormatter={fmtLabel}
                 formatter={(v) => (typeof v === "number" ? fmtHours(v) : (v as string))}
               />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="swsHours" name="Deep" stackId="sleep" fill="#7c3aed" />
-              <Bar dataKey="remHours" name="REM" stackId="sleep" fill="#a78bfa" />
-              <Bar dataKey="lightHours" name="Light" stackId="sleep" fill="#c4b5fd" radius={[4, 4, 0, 0]} />
+              <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={7} />
+              <Bar dataKey="swsHours" name="Deep" stackId="sleep" fill={IOS.indigo} />
+              <Bar dataKey="remHours" name="REM" stackId="sleep" fill={IOS.purple} />
+              <Bar dataKey="lightHours" name="Light" stackId="sleep" fill={IOS.lavender} radius={[5, 5, 0, 0]} />
               <Line
                 type="monotone"
                 dataKey="sleepNeedHours"
                 name="Need"
-                stroke="#f59e0b"
+                stroke={IOS.orange}
                 strokeWidth={2}
                 strokeDasharray="5 4"
                 dot={false}
@@ -342,62 +348,56 @@ export default function Dashboard({
           </ResponsiveContainer>
         </Panel>
 
-        {/* Calories */}
         <Panel title="Calories burned">
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={visible} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="date" tickFormatter={fmtDay} tick={{ fontSize: 11, fill: "#8b949e" }} minTickGap={24} />
-              <YAxis tick={{ fontSize: 11, fill: "#8b949e" }} />
-              <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtLabel} />
-              <Bar dataKey="calories" name="kcal" fill="#fb923c" radius={[4, 4, 0, 0]} />
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={visible} margin={{ top: 5, right: 5, left: -12, bottom: 0 }}>
+              <CartesianGrid stroke={IOS.grid} vertical={false} />
+              <XAxis dataKey="date" tickFormatter={fmtDay} tick={tick} minTickGap={26} axisLine={false} tickLine={false} />
+              <YAxis tick={tick} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtLabel} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+              <Bar dataKey="calories" name="kcal" fill={IOS.orange} radius={[5, 5, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </Panel>
       </div>
 
       {/* Workouts */}
-      <div className="mt-4">
-        <Panel title={`Workouts (${visibleWorkouts.length})`}>
-          {visibleWorkouts.length === 0 ? (
-            <p className="py-6 text-center text-sm text-white/40">No workouts in this range.</p>
-          ) : (
-            <div className="-mx-4 overflow-x-auto px-4">
-              <table className="w-full min-w-[560px] text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-white/40">
-                    <th className="pb-2 pr-3 font-medium">Date</th>
-                    <th className="pb-2 pr-3 font-medium">Activity</th>
-                    <th className="pb-2 pr-3 font-medium">Strain</th>
-                    <th className="pb-2 pr-3 font-medium">Duration</th>
-                    <th className="pb-2 pr-3 font-medium">Avg HR</th>
-                    <th className="pb-2 pr-3 font-medium">Max HR</th>
-                    <th className="pb-2 font-medium">kcal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleWorkouts.map((w) => (
-                    <tr key={w.id} className="border-t border-white/5">
-                      <td className="py-2 pr-3 whitespace-nowrap text-white/60">{fmtDay(w.date)}</td>
-                      <td className="py-2 pr-3 font-medium capitalize">
-                        {w.sport.replace(/_/g, " ")}
-                        {w.distanceKm != null && w.distanceKm > 0 && (
-                          <span className="ml-1 text-xs text-white/40">{w.distanceKm.toFixed(1)} km</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3 text-sky-400">{w.strain?.toFixed(1) ?? "–"}</td>
-                      <td className="py-2 pr-3">{w.durationMin} min</td>
-                      <td className="py-2 pr-3">{w.avgHeartRate ?? "–"}</td>
-                      <td className="py-2 pr-3">{w.maxHeartRate ?? "–"}</td>
-                      <td className="py-2">{w.calories?.toLocaleString() ?? "–"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-      </div>
+      <section className="card mt-4 overflow-hidden">
+        <div className="px-4 pb-1 pt-4">
+          <h2 className="text-[0.95rem] font-semibold">Workouts</h2>
+          <p className="text-xs text-ios-label2">{visibleWorkouts.length} in the last {range} days</p>
+        </div>
+        {visibleWorkouts.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-ios-label3">No workouts in this range.</p>
+        ) : (
+          <div className="mt-2">
+            {visibleWorkouts.map((w) => (
+              <div key={w.id} className="hairline-t flex items-center gap-3 px-4 py-3 first:border-t-0">
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold uppercase"
+                  style={{ backgroundColor: sportColor(w.sport) + "26", color: sportColor(w.sport) }}
+                >
+                  {w.sport.replace(/_/g, " ").slice(0, 2)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[0.92rem] font-medium capitalize">
+                    {w.sport.replace(/_/g, " ")}
+                  </div>
+                  <div className="text-xs text-ios-label3">
+                    {fmtDay(w.date)} · {w.durationMin} min
+                    {w.distanceKm != null && w.distanceKm > 0 && ` · ${w.distanceKm.toFixed(1)} km`}
+                    {w.avgHeartRate != null && ` · ${w.avgHeartRate} bpm avg`}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[0.95rem] font-semibold text-ios-blue">{w.strain?.toFixed(1) ?? "–"}</div>
+                  <div className="text-[0.65rem] text-ios-label3">{w.calories != null ? `${w.calories.toLocaleString()} kcal` : "strain"}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </main>
   );
 }
