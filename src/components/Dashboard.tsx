@@ -73,8 +73,9 @@ function recoveryColor(v: number | null | undefined): string {
   return IOS.red;
 }
 
+// Fixed locale so server and client render identical text (avoids hydration mismatch)
 const fmtDay = (d: string) =>
-  new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const fmtLabel = (label: unknown) => fmtDay(String(label));
 
 const fmtHours = (h: number | null | undefined) => {
@@ -128,6 +129,21 @@ export default function Dashboard({
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  // Local-timezone timestamp differs between server (UTC) and browser, so only
+  // render it after mount to keep server and client HTML identical.
+  const [syncedLabel, setSyncedLabel] = useState<string | null>(null);
+  useEffect(() => {
+    setSyncedLabel(
+      lastSyncedAt
+        ? `Synced ${new Date(lastSyncedAt).toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          })}`
+        : "Not synced yet"
+    );
+  }, [lastSyncedAt]);
 
   async function runSync(ifStale: boolean) {
     setSyncing(true);
@@ -174,16 +190,7 @@ export default function Dashboard({
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="large-title">Overview</h1>
-          <p className="mt-0.5 text-xs text-ios-label3">
-            {lastSyncedAt
-              ? `Synced ${new Date(lastSyncedAt).toLocaleString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}`
-              : "Not synced yet"}
-          </p>
+          <p className="mt-0.5 min-h-4 text-xs text-ios-label3">{syncedLabel}</p>
         </div>
         <div className="flex items-center gap-2.5">
           <div className="segmented">

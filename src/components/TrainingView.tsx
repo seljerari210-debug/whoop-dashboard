@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import Ring from "@/components/Ring";
 import type { TrainingWeek, LiftRow, RunRow } from "@/lib/training";
 
+// Fixed locale so server and client render identical text (avoids hydration mismatch)
 const fmtDate = (ymd: string) =>
-  new Date(ymd + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(ymd + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 async function post(body: unknown) {
   await fetch("/api/training", {
